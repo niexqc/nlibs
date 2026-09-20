@@ -26,14 +26,35 @@ import (
 )
 
 // GinLogger 接收gin框架默认的日志
-func LoggerHandlerFunc(showReqBody bool) gin.HandlerFunc {
+//
+// skipReqLogPaths 为需要跳过请求日志(nGinPrintReqLog)打印的路径，命中规则：
+// ctx.Request.URL.Path 与给定值完全相等，或以其结尾(便于只写路由部分，
+// 如 "/pub/UploadMeticData.do"，无需带服务名前缀)。命中后仅跳过请求日志，
+// 响应摘要日志(Resp)仍会打印；不传该参数时行为与旧版完全一致。
+func LoggerHandlerFunc(showReqBody bool, skipReqLogPaths ...string) gin.HandlerFunc {
 	slog.Debug("Add Middleware LoggerHandlerFunc")
 	return func(ctx *gin.Context) {
 		start := time.Now()
-		nGinPrintReqLog(ctx, showReqBody)
+		if !isSkipReqLogPath(ctx.Request.URL.Path, skipReqLogPaths) {
+			nGinPrintReqLog(ctx, showReqBody)
+		}
 		ctx.Next()
 		slog.Info(fmt.Sprintf("Resp:%s\t%v\t%dms", ctx.Request.RequestURI, ctx.Writer.Status(), time.Since(start).Milliseconds()))
 	}
+}
+
+// isSkipReqLogPath 判断请求路径是否命中跳过请求日志的规则。
+// skipPaths 为空时不跳过任何请求，与旧版行为一致。
+func isSkipReqLogPath(reqPath string, skipPaths []string) bool {
+	for _, skipPath := range skipPaths {
+		if skipPath == "" {
+			continue
+		}
+		if reqPath == skipPath || strings.HasSuffix(reqPath, skipPath) {
+			return true
+		}
+	}
+	return false
 }
 
 func nGinPrintReqLog(ctx *gin.Context, showReqBody bool) {
