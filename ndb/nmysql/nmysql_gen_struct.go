@@ -73,20 +73,25 @@ func (dbw *NMysqlWrapper) GetStructDoByTableStr(tableSchema, tableName string) (
 func mysqlTypeToGoType(mysqlType string, isNull bool) (reflect.Type, error) {
 	goType, err := func(mtype string) (reflect.Type, error) {
 		switch mtype {
-		case "VARCHAR", "TEXT", "LONGTEXT":
+		case "VARCHAR", "CHAR", "TEXT", "TINYTEXT", "MEDIUMTEXT", "LONGTEXT", "JSON", "ENUM", "SET":
 			return ntools.If3(isNull, reflect.TypeOf(sqlext.NullString{}), reflect.TypeOf("")), nil
 		case "BIT":
 			return reflect.TypeOf(sqlext.NullBool{}), nil
-		case "INT", "SMALLINT", "TINYINT":
+		case "INT", "SMALLINT", "TINYINT", "MEDIUMINT", "YEAR":
 			return ntools.If3(isNull, reflect.TypeOf(sqlext.NullInt{}), reflect.TypeOf(int(1))), nil
 		case "BIGINT":
 			return ntools.If3(isNull, reflect.TypeOf(sqlext.NullInt64{}), reflect.TypeOf(int64(1))), nil
-		case "DATETIME", "DATE":
+		case "DATETIME", "DATE", "TIMESTAMP":
 			return reflect.TypeOf(sqlext.NullTime{}), nil
+		case "TIME":
+			// TIME 按字符串处理，避免仅时间值与 time.Time 语义混淆
+			return ntools.If3(isNull, reflect.TypeOf(sqlext.NullString{}), reflect.TypeOf("")), nil
 		case "DOUBLE", "FLOAT":
 			return ntools.If3(isNull, reflect.TypeOf(sqlext.NullFloat64{}), reflect.TypeOf(float64(0.00))), nil
 		case "DECIMAL":
 			return ntools.If3(isNull, reflect.TypeOf(sqlext.NullDecimal{}), reflect.TypeOf(decimal.Decimal{})), nil
+		case "BLOB", "TINYBLOB", "MEDIUMBLOB", "LONGBLOB", "BINARY", "VARBINARY":
+			return ntools.If3(isNull, reflect.TypeOf(sqlext.NullString{}), reflect.TypeOf("")), nil
 		default:
 			return nil, nerror.NewRunTimeError(fmt.Sprintf("Mysql字段【%s】还没有做具体解析,需要对应处理", mtype))
 		}

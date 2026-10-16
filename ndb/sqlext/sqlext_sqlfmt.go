@@ -98,6 +98,13 @@ WHERE t2.%s IS NULL ORDER BY t1.%s ASC`
 	return sqlStr, args, nil
 }
 
+// sqlFmtQuoteString 将字符串格式化为 SQL 字面量；转义反斜杠与单引号，避免内容含 ' 时截断 SQL。
+func sqlFmtQuoteString(s string) string {
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	s = strings.ReplaceAll(s, "'", "''")
+	return "'" + s + "'"
+}
+
 func sqlFmtSqlAnyArg(arg any) string {
 	//如果是指针需要解引用
 	argv := ntools.AnyElem(arg)
@@ -107,15 +114,15 @@ func sqlFmtSqlAnyArg(arg any) string {
 	case bool:
 		return fmt.Sprintf("%v", v)
 	case string:
-		return fmt.Sprintf("'%s'", strings.ReplaceAll(v, "'", "''"))
+		return sqlFmtQuoteString(v)
 	case int, uint, int8, int16, int32, int64, uint8, uint16, uint32, uint64, float32, float64:
 		return fmt.Sprintf("%v", v)
 	case time.Time:
-		return fmt.Sprintf("'%v'", ntools.Time2StrMilli(v))
+		return sqlFmtQuoteString(ntools.Time2StrMilli(v))
 	case NullString:
-		return ntools.If3(v.Valid, fmt.Sprintf("'%v'", v.String), "NULL")
+		return ntools.If3(v.Valid, sqlFmtQuoteString(v.String), "NULL")
 	case NullTime:
-		return ntools.If3(v.Valid, fmt.Sprintf("'%v'", ntools.Time2StrMilli(v.Time)), "NULL")
+		return ntools.If3(v.Valid, sqlFmtQuoteString(ntools.Time2StrMilli(v.Time)), "NULL")
 	case NullInt:
 		return ntools.If3(v.Valid, fmt.Sprintf("%v", v.Int32), "NULL")
 	case NullInt64:
@@ -135,11 +142,11 @@ func sqlFmtSqlAnyArg(arg any) string {
 			rv := reflect.ValueOf(arg)
 			switch rv.Kind() {
 			case reflect.String:
-				return fmt.Sprintf("'%s'", rv.String())
+				return sqlFmtQuoteString(rv.String())
 			case reflect.Int, reflect.Int64, reflect.Float64:
 				return fmt.Sprintf("%v", rv.Interface())
 			default:
-				return fmt.Sprintf("'%v'", arg)
+				return sqlFmtQuoteString(fmt.Sprintf("%v", arg))
 			}
 		}
 	}
@@ -149,14 +156,14 @@ func sqlFmtNNullTypeResult(arg any, rt reflect.Type) (bool, string) {
 	if rt == reflect.TypeOf(NullTime{}) {
 		nullv := arg.(NullTime)
 		if nullv.Valid {
-			return true, fmt.Sprintf("'%v'", ntools.Time2Str(nullv.Time))
+			return true, sqlFmtQuoteString(ntools.Time2Str(nullv.Time))
 		} else {
 			return true, "NULL"
 		}
 	} else if rt == reflect.TypeOf(NullString{}) {
 		nullv := arg.(NullString)
 		if nullv.Valid {
-			return true, fmt.Sprintf("'%v'", nullv.String)
+			return true, sqlFmtQuoteString(nullv.String)
 		} else {
 			return true, "NULL"
 		}
