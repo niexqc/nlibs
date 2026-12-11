@@ -120,8 +120,12 @@ func (ns *NullString) UnmarshalJSON(data []byte) error {
 		ns.Valid = false
 		return nil
 	}
+	var s string
+	if err := jsonv2.Unmarshal(data, &s); err != nil {
+		return err
+	}
 	ns.Valid = true
-	ns.String = valueStrTrim(data)
+	ns.String = s
 	return nil
 }
 

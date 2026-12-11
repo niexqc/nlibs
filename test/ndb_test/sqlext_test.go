@@ -105,6 +105,14 @@ func TestNNullVo(t *testing.T) {
 		T01: sqlext.NewNullString(true, "1"),
 	}
 	ntools.TestEq(t, "TestNNullVo NullString 失败", `{"t01":"1","t02":null,"t03":null,"t04":null,"t05":null,"t06":null,"t07":null}`, njson.Obj2StrWithPanicError(testVo))
+
+	detailJson := `{"t01":"{\"VALUE\":\"金额\"}"}`
+	detailVo, err := njson.Str2Obj[TestNullVo](&detailJson)
+	ntools.TestErrPainic(t, "TestNNullVo NullString 转义解析", err)
+	ntools.TestEq(t, "TestNNullVo NullString 转义内容", `{"VALUE":"金额"}`, detailVo.T01.String)
+	detailBytes, err := detailVo.T01.MarshalJSON()
+	ntools.TestErrPainic(t, "TestNNullVo NullString 转义回写", err)
+	ntools.TestEq(t, "TestNNullVo NullString 转义回写", `"{\"VALUE\":\"金额\"}"`, string(detailBytes))
 	str2Time, _ := ntools.TimeStr2TimeByLayout("2025-05-01", "2006-01-02")
 	testVo = &TestNullVo{
 		T02: sqlext.NewNullTime(true, str2Time),
